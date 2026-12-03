@@ -52,7 +52,7 @@ select,input[type=text],input[type=email],textarea{width:100%;padding:8px;font:i
 <body>
 <header>
   <div class="bar"><span>🔍 <span id="stg">Дело № 1842</span></span><span>⭐ <b id="sc">0</b></span>
-  <span><button id="mnB">📋 Этапы</button> <button id="bgB">🖼 Фон</button> <button id="tcB">👩‍🏫 Учитель</button></span></div>
+  <span><button id="mnB">📋 Этапы</button> <button id="finB" style="background:#a8322d;color:white">⚖️ Подвести итоги</button> <button id="bgB">🖼 Фон</button> <button id="tcB">👩‍🏫 Учитель</button></span></div>
   <div class="prog"><i id="pb"></i></div>
 </header>
 <main id="app"></main>
@@ -136,7 +136,10 @@ function startTimer(){clearInterval(tick);tick=setInterval(()=>{S.sec++;if(S.sec
 function evidChips(){
   return '<div class="chips">'+EVID.map((e,k)=>{const on=S.res[2*k]&&S.res[2*k+1];return `<button type="button" class="chip ${on?'on':''}" onclick="goStage(${k})" title="Открыть этап ${k+1}: ${esc(EPIS[k])}">${on?'✅':'📁'} Этап ${k+1} · ${esc(e)}</button>`}).join('')+'</div>';
 }
+const allDone=()=>STAGES.every((_,k)=>!!S.res[k]);
+function goFinal(){S.i=NT;S.m=false;save();render();scrollTo(0,0)}
 function head(){
+  $('finB').hidden=S.i<0||S.i>=NT;
   $('sc').textContent=net();
   $('stg').textContent=S.i<0?'Дело № 1842':S.i>=NT?'Дело закрыто':S.m?'Выбор этапа':'Этап '+(Math.floor(S.i/2)+1)+' из 5 · задание '+(S.i%2+1)+'/2';
   $('pb').style.width=(Object.keys(S.res).length/NT*100)+'%';
@@ -161,23 +164,26 @@ function render(){
     if($('rs'))$('rs').onclick=()=>{S=fresh0();save();render()};return;
   }
   if(S.i>=NT){finish();return}
+  if(allDone()){goFinal();return}
   if(S.m){menu(a);return}
   stage(STAGES[S.i],a);
 }
 
 /* ---------- Выбор этапа: этапы можно проходить в любом порядке ---------- */
 function goStage(e){
+  if(allDone()){goFinal();return}
   if(S.i<0){const f=$('nm'),n=f?f.value.trim():'';if(!n){if(f){f.style.borderColor='#a8322d';f.placeholder='Введите фамилию и имя';f.focus()}return}S.name=n;startTimer()}
   S.i=S.res[2*e]?(S.res[2*e+1]?2*e:2*e+1):2*e;S.m=false;save();render();scrollTo(0,0)}
 function menu(a){
   a.innerHTML=`<section class="screen"><span class="stamp">ДЕЛО № 1842</span><h2>🗂 Выберите этап расследования</h2>
-  <p>Этапы можно проходить в любом порядке. В каждом этапе 2 задания и одно доказательство.</p>${evidChips()}<div id="mn"></div></section>`;
+  <p>Этапы можно проходить в любом порядке. В каждом этапе 2 задания и одно доказательство.</p>${evidChips()}<div id="mn"></div><button class="main" onclick="goFinal()">⚖️ Подвести итоги</button></section>`;
   EPIS.forEach((t,e)=>{const d=(S.res[2*e]?1:0)+(S.res[2*e+1]?1:0);
     const b=document.createElement('button');b.className='opt'+(d===2?' good':'');
     b.innerHTML=`<b>Этап ${e+1}. «${esc(t)}»</b><br><small>${d===2?'✅ пройден':d===1?'🔸 выполнено 1 из 2':'📂 не начат'} · доказательство: ${esc(EVID[e])}</small>`;
     b.onclick=()=>goStage(e);
     $('mn').appendChild(b)});
 }
+$('finB').onclick=()=>{if(S.i>=0&&S.i<NT)goFinal()};
 $('mnB').onclick=()=>{if(S.i<0||S.i>=NT)return;S.m=true;save();render();scrollTo(0,0)};
 
 function stage(st,a){
@@ -198,7 +204,7 @@ function stage(st,a){
     if(st.t==='choice'){sel=[k];document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'))}else sel=sel.includes(k)?sel.filter(x=>x!==k):sel.concat(k);
     b.classList.toggle('sel',sel.includes(k))});
   $('hb').onclick=()=>{if(locked)return;if(!S.hinted[S.i]){S.hinted[S.i]=1;S.hints++;S.penalty+=HINT_COST;save();head()}$('hn').textContent='💡 '+st.hint};
-  $('nx').onclick=()=>{if(S.i%2===1){if(Object.keys(S.res).length>=NT)S.i=NT;else S.m=true}else S.i++;save();render();scrollTo(0,0)};
+  $('nx').onclick=()=>{if(allDone()){goFinal();return}if(S.i%2===1)S.m=true;else S.i++;save();render();scrollTo(0,0)};
   $('ck').onclick=()=>check(st);
   if(S.res[S.i]){showResult(st,S.res[S.i].ok,true)}   // уже проверено (после перезагрузки)
 }
@@ -230,7 +236,7 @@ function showResult(st,ok,again){
   fb.innerHTML=(ok?'✅ <b>'+pick(GOOD)+'</b> ':'❌ <b>'+pick(BAD)+'</b> Исправить ответ нельзя. ')+(again?'Ответ уже засчитан. ':'')+
     esc(st.why)+(ok?'':'<br><b>Верный ответ:</b> '+(st.t==='match'||st.t==='order'?'<br>':'')+correct(st));
   $('nx').style.display='';
-  const last=S.i%2===1;const all=Object.keys(S.res).length>=NT;$('nx').textContent=last?(all?'К вердикту →':'🗂 Получить доказательство и выбрать этап →'):'Дальше →';
+  const last=S.i%2===1;const all=allDone();$('nx').textContent=all?'К вердикту →':last?'🗂 Получить доказательство и выбрать этап →':'Дальше →';
 }
 function check(st){
   if(locked||S.res[S.i])return;let ok=false;
@@ -248,17 +254,17 @@ function check(st){
 /* ---------- Финал и отправка учителю ---------- */
 const enc=o=>'KVEST1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const dec=c=>JSON.parse(decodeURIComponent(escape(atob(c.replace(/^KVEST1:/,'')))));
-function result(){return{n:S.name,sc:net(),e:S.earned,p:S.penalty,h:S.hints,ok:S.ok,t:NT,pct:Math.round(S.ok/NT*100),sec:S.sec,
-  r:Array.from({length:NT},(_,k)=>S.res[k]&&S.res[k].ok?1:0),d:new Date().toLocaleString('ru-RU')}}
-function summary(){const r=result();return `Квест «Шинель. Дело о потерянной человечности»\nУченик: ${r.n}\nИтого баллов: ${r.sc} (заработано ${r.e}, снято за подсказки ${r.p})\nВерных ответов: ${r.ok}/${r.t} (${r.pct}%)\nПодсказок: ${r.h}\nВремя: ${fmt(r.sec)}\nДата: ${r.d}\nКод для учителя:\n${enc(r)}`}
+function result(){return{n:S.name,sc:net(),e:S.earned,p:S.penalty,h:S.hints,ok:S.ok,t:NT,done:Object.keys(S.res).length,pct:Math.round(S.ok/NT*100),sec:S.sec,
+  r:Array.from({length:NT},(_,k)=>S.res[k]?(S.res[k].ok?1:0):null),d:new Date().toLocaleString('ru-RU')}}
+function summary(){const r=result();return `Квест «Шинель. Дело о потерянной человечности»\nУченик: ${r.n}\nИтого баллов: ${r.sc} (заработано ${r.e}, снято за подсказки ${r.p})\nВыполнено заданий: ${r.done}/${r.t}\nПропущено: ${r.t-r.done}\nВерных ответов: ${r.ok}/${r.t} (${r.pct}%)\nПодсказок: ${r.h}\nВремя: ${fmt(r.sec)}\nДата: ${r.d}\nКод для учителя:\n${enc(r)}`}
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain;charset=utf-8'}));a.download=name;a.click()}
 function finish(){
-  clearInterval(tick);head();$('pb').style.width='100%';const r=result();
-  const rank=r.pct>=85?'Старший следователь ⚖️':r.pct>=60?'Следователь 🔎':'Стажёр: перечитайте повесть 📖';
+  clearInterval(tick);head();const r=result();
+  const rank=r.done===0?'Нет выполненных заданий':r.pct>=85?'Старший следователь ⚖️':r.pct>=60?'Следователь 🔎':'Стажёр: перечитайте повесть 📖';
   $('app').innerHTML=`<section class="screen"><span class="stamp">ДЕЛО ЗАКРЫТО</span><h1>⚖️ Окончательный вердикт</h1>
   <div class="clue"><b>В ходе расследования установлено:</b> шинель была похищена за одну ночь, но человеческое достоинство Башмачкина попиралось годами. <b>Подлинное преступление — равнодушие.</b> Трагедия началась в насмешках сослуживцев, в бездушии «значительного лица» и в запоздалом сочувствии окружающих.</div>
-  ${evidChips()}
-  <div class="stats"><div><b>${esc(r.n)}</b>следователь</div><div><b>${r.e}</b>заработано баллов (макс. ${NT*PTS})</div><div><b>−${r.p}</b>снято за подсказки</div><div><b>${r.sc}</b>итого баллов</div><div><b>${r.ok}/${r.t}</b>верно (${r.pct}%)</div><div><b>${r.h}</b>использовано подсказок</div><div><b>${fmt(r.sec)}</b>время</div></div>
+  ${EVID.map((e,k)=>`<span class="chip ${S.res[2*k]&&S.res[2*k+1]?'on':''}">${S.res[2*k]&&S.res[2*k+1]?'✅':'📁'} ${esc(e)}</span>`).join(' ')}
+  <div class="stats"><div><b>${r.done}/${r.t}</b>выполнено заданий</div><div><b>${r.t-r.done}</b>пропущено</div><div><b>${esc(r.n)}</b>следователь</div><div><b>${r.e}</b>заработано баллов (макс. ${NT*PTS})</div><div><b>−${r.p}</b>снято за подсказки</div><div><b>${r.sc}</b>итого баллов</div><div><b>${r.ok}/${r.t}</b>верно (${r.pct}%)</div><div><b>${r.h}</b>использовано подсказок</div><div><b>${fmt(r.sec)}</b>время</div></div>
   <p>Звание: <b>${rank}</b></p>
   <div class="clue"><b>Что мы выяснили:</b> автор выражает отношение к герою через иронию, звукопись, цветопись, антитезу, градацию, символ и психологический параллелизм; мотив «я брат твой» — ядро гуманизма. Ценности «Адал азамат»: единство и солидарность, справедливость и ответственность, закон и порядок; достоинство человека нужно уважать и в литературе, и в жизни.</div>
   <h2>📨 Отправить результат учителю</h2>
@@ -289,7 +295,7 @@ function tTable(){
   const rows=tList().map(c=>{try{return dec(c)}catch(e){return null}}).filter(Boolean);
   if(!rows.length)return '<p>Пока нет результатов.</p>';
   return '<div class="tw"><table><tr><th>Ученик</th><th>Итого</th><th>Заработано</th><th>Штраф</th><th>Верно</th><th>%</th><th>Подсказок</th><th>Время</th><th>Дата</th><th>Задания 1–'+NT+'</th></tr>'+
-  rows.map(r=>`<tr><td>${esc(r.n)}</td><td><b>${r.sc}</b></td><td>${r.e}</td><td>−${r.p}</td><td>${r.ok}/${r.t}</td><td>${r.pct}%</td><td>${r.h}</td><td>${fmt(r.sec)}</td><td>${esc(r.d)}</td><td>${r.r.map(x=>x?'✅':'❌').join('')}</td></tr>`).join('')+'</table></div>';
+  rows.map(r=>`<tr><td>${esc(r.n)}</td><td><b>${r.sc}</b></td><td>${r.e}</td><td>−${r.p}</td><td>${r.ok}/${r.t}</td><td>${r.pct}%</td><td>${r.h}</td><td>${fmt(r.sec)}</td><td>${esc(r.d)}</td><td>${r.r.map(x=>x===null?'➖':x?'✅':'❌').join('')}</td></tr>`).join('')+'</table></div>';
 }
 $('tcB').onclick=()=>{
   openM('<h2>👩‍🏫 Результаты учеников</h2><p>Вставьте присланные коды (или целые письма) либо загрузите файлы учеников.</p><textarea id="ta" rows="4" placeholder="Вставьте текст с кодом KVEST1:..."></textarea><button class="main" id="ad">Добавить</button> <input type="file" id="tf" accept=".txt" multiple><div class="hint" id="tm"></div><div id="tb">'+tTable()+'</div><button class="main alt" id="cs">Скачать CSV</button><button class="main alt" id="cr">Очистить таблицу</button>');
@@ -298,7 +304,7 @@ $('tcB').onclick=()=>{
   $('tf').onchange=async e=>{let n=0;for(const f of e.target.files)n+=addCodes(await f.text());ref(n)};
   $('cr').onclick=()=>{if(confirm('Очистить все результаты?')){lsSet(TKEY,'[]');ref(0)}};
   $('cs').onclick=()=>{const rows=tList().map(c=>{try{return dec(c)}catch(e){return null}}).filter(Boolean);
-    dl('результаты_квеста.csv','\ufeffУченик;Итого;Заработано;Штраф;Верно;Процент;Подсказок;Время(с);Дата;Задания\n'+rows.map(r=>[r.n,r.sc,r.e,r.p,r.ok+'/'+r.t,r.pct,r.h,r.sec,r.d,r.r.join('')].join(';')).join('\n'),'text/csv;charset=utf-8')};
+    dl('результаты_квеста.csv','\ufeffУченик;Итого;Заработано;Штраф;Верно;Процент;Подсказок;Время(с);Дата;Задания\n'+rows.map(r=>[r.n,r.sc,r.e,r.p,r.ok+'/'+r.t,r.pct,r.h,r.sec,r.d,r.r.map(x=>x===null?'–':x).join('')].join(';')).join('\n'),'text/csv;charset=utf-8')};
 };
 
 {const b=lsGet(BGKEY);if(b)applyBg(b)}
