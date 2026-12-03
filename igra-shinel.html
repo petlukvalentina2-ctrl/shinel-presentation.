@@ -30,7 +30,7 @@ h1,h2{margin:.2em 0;color:#5a1d1a}
 .tag{font-size:1.15rem;font-style:italic;color:#5a1d1a;border-left:4px solid var(--gold);padding-left:10px;margin:10px 0}
 .stamp{display:inline-block;border:3px solid var(--red);color:var(--red);padding:2px 10px;transform:rotate(-4deg);font-weight:bold;letter-spacing:2px}
 .clue,.folder{background:#fff8e1;border:1px dashed #8a6d3b;padding:10px 12px;margin:10px 0}.clue{font-style:italic}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{font-size:.8rem;padding:3px 8px;border-radius:12px;background:#d9ccae;border:1px solid #8a6d3b}.chip.on{background:#d8ecd5;border-color:var(--green)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{font-size:.8rem;padding:3px 8px;border-radius:12px;background:#d9ccae;border:1px solid #8a6d3b}.chip.on{background:#d8ecd5;border-color:var(--green)}button.chip{font:inherit;font-size:.8rem;color:var(--ink);cursor:pointer;text-align:left}button.chip:hover{background:#f3e5bd;border-color:var(--red)}
 .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border:2px solid #8a6d3b;background:#fbf3de;border-radius:6px;font:inherit;color:var(--ink);cursor:pointer}
 .opt:hover:not(:disabled){background:#f3e5bd}.opt.sel{border-color:var(--red);background:#f1d4cf}.opt.good{border-color:var(--green);background:#d8ecd5}.opt.bad{border-color:var(--red);background:#f3d2cf}
 button.main{background:var(--red);color:#fff;border:0;padding:10px 20px;border-radius:6px;font:inherit;cursor:pointer;margin:8px 6px 0 0}
@@ -52,7 +52,7 @@ select,input[type=text],input[type=email],textarea{width:100%;padding:8px;font:i
 <body>
 <header>
   <div class="bar"><span>🔍 <span id="stg">Дело № 1842</span></span><span>⭐ <b id="sc">0</b></span>
-  <span><button id="bgB">🖼 Фон</button> <button id="tcB">👩‍🏫 Учитель</button></span></div>
+  <span><button id="mnB">📋 Этапы</button> <button id="bgB">🖼 Фон</button> <button id="tcB">👩‍🏫 Учитель</button></span></div>
   <div class="prog"><i id="pb"></i></div>
 </header>
 <main id="app"></main>
@@ -121,7 +121,7 @@ const NT=STAGES.length;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const fresh0=()=>({i:-1,earned:0,penalty:0,ok:0,hints:0,sec:0,name:'',res:{},hinted:{}});
+const fresh0=()=>({m:false,i:-1,earned:0,penalty:0,ok:0,hints:0,sec:0,name:'',res:{},hinted:{}});
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
 let S=(()=>{try{return JSON.parse(lsGet(KEY))}catch(e){return null}})()||fresh0();
@@ -134,11 +134,11 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 
 function startTimer(){clearInterval(tick);tick=setInterval(()=>{S.sec++;if(S.sec%5===0)save()},1000)}
 function evidChips(){
-  return '<div class="chips">'+EVID.map((e,k)=>{const on=S.res[2*k]&&S.res[2*k+1];return `<span class="chip ${on?'on':''}">${on?'✅':'🔒'} ${esc(e)}</span>`}).join('')+'</div>';
+  return '<div class="chips">'+EVID.map((e,k)=>{const on=S.res[2*k]&&S.res[2*k+1];return `<button type="button" class="chip ${on?'on':''}" onclick="goStage(${k})" title="Открыть этап ${k+1}: ${esc(EPIS[k])}">${on?'✅':'📁'} Этап ${k+1} · ${esc(e)}</button>`}).join('')+'</div>';
 }
 function head(){
   $('sc').textContent=net();
-  $('stg').textContent=S.i<0?'Дело № 1842':S.i>=NT?'Дело закрыто':'Этап '+(Math.floor(S.i/2)+1)+' из 5 · задание '+(S.i%2+1)+'/2';
+  $('stg').textContent=S.i<0?'Дело № 1842':S.i>=NT?'Дело закрыто':S.m?'Выбор этапа':'Этап '+(Math.floor(S.i/2)+1)+' из 5 · задание '+(S.i%2+1)+'/2';
   $('pb').style.width=(Object.keys(S.res).length/NT*100)+'%';
 }
 
@@ -157,12 +157,28 @@ function render(){
     <button class="main" id="go">${Object.keys(S.res).length?'Продолжить расследование':'Открыть дело'}</button>
     ${Object.keys(S.res).length?'<button class="main alt" id="rs">Сбросить сохранение</button>':''}</section>`;
     $('go').onclick=()=>{const n=$('nm').value.trim();if(!n){$('nm').style.borderColor='#a8322d';$('nm').placeholder='Введите фамилию и имя';return}
-      S.name=n;if(S.i<0)S.i=0;save();startTimer();render()};
+      S.name=n;if(S.i<0){S.i=0;S.m=true}save();startTimer();render()};
     if($('rs'))$('rs').onclick=()=>{S=fresh0();save();render()};return;
   }
   if(S.i>=NT){finish();return}
+  if(S.m){menu(a);return}
   stage(STAGES[S.i],a);
 }
+
+/* ---------- Выбор этапа: этапы можно проходить в любом порядке ---------- */
+function goStage(e){
+  if(S.i<0){const f=$('nm'),n=f?f.value.trim():'';if(!n){if(f){f.style.borderColor='#a8322d';f.placeholder='Введите фамилию и имя';f.focus()}return}S.name=n;startTimer()}
+  S.i=S.res[2*e]?(S.res[2*e+1]?2*e:2*e+1):2*e;S.m=false;save();render();scrollTo(0,0)}
+function menu(a){
+  a.innerHTML=`<section class="screen"><span class="stamp">ДЕЛО № 1842</span><h2>🗂 Выберите этап расследования</h2>
+  <p>Этапы можно проходить в любом порядке. В каждом этапе 2 задания и одно доказательство.</p>${evidChips()}<div id="mn"></div></section>`;
+  EPIS.forEach((t,e)=>{const d=(S.res[2*e]?1:0)+(S.res[2*e+1]?1:0);
+    const b=document.createElement('button');b.className='opt'+(d===2?' good':'');
+    b.innerHTML=`<b>Этап ${e+1}. «${esc(t)}»</b><br><small>${d===2?'✅ пройден':d===1?'🔸 выполнено 1 из 2':'📂 не начат'} · доказательство: ${esc(EVID[e])}</small>`;
+    b.onclick=()=>goStage(e);
+    $('mn').appendChild(b)});
+}
+$('mnB').onclick=()=>{if(S.i<0||S.i>=NT)return;S.m=true;save();render();scrollTo(0,0)};
 
 function stage(st,a){
   const e=Math.floor(S.i/2);let body='';
@@ -182,7 +198,7 @@ function stage(st,a){
     if(st.t==='choice'){sel=[k];document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'))}else sel=sel.includes(k)?sel.filter(x=>x!==k):sel.concat(k);
     b.classList.toggle('sel',sel.includes(k))});
   $('hb').onclick=()=>{if(locked)return;if(!S.hinted[S.i]){S.hinted[S.i]=1;S.hints++;S.penalty+=HINT_COST;save();head()}$('hn').textContent='💡 '+st.hint};
-  $('nx').onclick=()=>{S.i++;save();render()};
+  $('nx').onclick=()=>{if(S.i%2===1){if(Object.keys(S.res).length>=NT)S.i=NT;else S.m=true}else S.i++;save();render();scrollTo(0,0)};
   $('ck').onclick=()=>check(st);
   if(S.res[S.i]){showResult(st,S.res[S.i].ok,true)}   // уже проверено (после перезагрузки)
 }
@@ -214,7 +230,7 @@ function showResult(st,ok,again){
   fb.innerHTML=(ok?'✅ <b>'+pick(GOOD)+'</b> ':'❌ <b>'+pick(BAD)+'</b> Исправить ответ нельзя. ')+(again?'Ответ уже засчитан. ':'')+
     esc(st.why)+(ok?'':'<br><b>Верный ответ:</b> '+(st.t==='match'||st.t==='order'?'<br>':'')+correct(st));
   $('nx').style.display='';
-  const last=S.i%2===1;$('nx').textContent=S.i===NT-1?'К вердикту →':last?'🗂 Получить доказательство →':'Дальше →';
+  const last=S.i%2===1;const all=Object.keys(S.res).length>=NT;$('nx').textContent=last?(all?'К вердикту →':'🗂 Получить доказательство и выбрать этап →'):'Дальше →';
 }
 function check(st){
   if(locked||S.res[S.i])return;let ok=false;
